@@ -1,0 +1,60 @@
+name: Windows Debug & Production Builds
+
+on:
+  push:
+    branches: [ci/windows-builds]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-debug:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2.9.2
+        with:
+          cache-on-failure: true
+      - name: Build debug binary
+        run: cargo build --locked -p serein --bin serein --no-default-features
+      - name: Stage debug artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-debug | Out-Null
+          Copy-Item target/debug/serein.exe dist-debug/serein.exe
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: serein-windows-debug
+          path: dist-debug/
+
+  windows-production:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.2
+      - uses: Swatinem/rust-cache@v2.9.2
+        with:
+          cache-on-failure: true
+      - name: Build production package
+        run: cargo xtask package
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: serein-windows-production
+          path: dist/
